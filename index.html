@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EatGenie – Smart Food & Health</title>
+  <meta name="description" content="EatGenie is your AI-powered food and health companion." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.0/vanilla-tilt.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- NOISE & CURSOR -->
+  <div class="noise-overlay"></div>
+
+  <!-- ONBOARDING -->
+  <div id="onboarding" class="onboarding-overlay hidden">
+    <div class="onboarding-card">
+      <div class="ob-step" id="step-1">
+        <div class="ob-emoji">🧞</div>
+        <h1>Welcome to EatGenie</h1>
+        <p>Your AI-powered food &amp; health companion.</p>
+        <button class="btn-primary" onclick="nextStep(2)">Get Started →</button>
+      </div>
+      <div class="ob-step hidden" id="step-2">
+        <h2>About You</h2>
+        <div class="form-group"><label>Name</label><input type="text" id="ob-name" placeholder="Alex" /></div>
+        <div class="form-row">
+          <div class="form-group"><label>Age</label><input type="number" id="ob-age" placeholder="25" /></div>
+          <div class="form-group"><label>Gender</label>
+            <select id="ob-gender"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Weight (kg)</label><input type="number" id="ob-weight" placeholder="70" /></div>
+          <div class="form-group"><label>Height (cm)</label><input type="number" id="ob-height" placeholder="175" /></div>
+        </div>
+        <button class="btn-primary" onclick="nextStep(3)">Continue →</button>
+      </div>
+      <div class="ob-step hidden" id="step-3">
+        <h2>Your Goal</h2>
+        <div class="goal-options">
+          <div class="goal-opt" data-goal="lose" onclick="selectGoal(this)"><span>🔥</span><b>Lose Weight</b><small>Burn body fat</small></div>
+          <div class="goal-opt" data-goal="maintain" onclick="selectGoal(this)"><span>⚖️</span><b>Stay Fit</b><small>Maintain weight</small></div>
+          <div class="goal-opt" data-goal="gain" onclick="selectGoal(this)"><span>💪</span><b>Build Muscle</b><small>Gain lean mass</small></div>
+        </div>
+        <div class="form-group" style="margin-top:16px"><label>Activity Level</label>
+          <select id="ob-activity">
+            <option value="sedentary">Sedentary</option>
+            <option value="light">Light (1-3×/week)</option>
+            <option value="moderate" selected>Moderate (3-5×/week)</option>
+            <option value="active">Active (6-7×/week)</option>
+          </select>
+        </div>
+        <button class="btn-primary" onclick="completeOnboarding()">Start My Journey 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG MEAL MODAL -->
+  <div id="modal-log-meal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-log-meal-title">
+    <div class="modal-card">
+      <div class="modal-header"><h3 id="modal-log-meal-title">Log a Meal</h3><button class="modal-close" onclick="closeModal('modal-log-meal')" aria-label="Close modal">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label>Meal Type</label>
+          <div class="meal-type-tabs" id="meal-type-tabs">
+            <button class="meal-tab active" data-meal="breakfast" onclick="selectMealType(this)">🌅 Breakfast</button>
+            <button class="meal-tab" data-meal="lunch" onclick="selectMealType(this)">☀️ Lunch</button>
+            <button class="meal-tab" data-meal="dinner" onclick="selectMealType(this)">🌙 Dinner</button>
+            <button class="meal-tab" data-meal="snack" onclick="selectMealType(this)">🍎 Snack</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Search Food</label>
+          <div class="search-wrapper">
+            <input type="text" id="food-search" placeholder="e.g. banana, chicken breast…" oninput="searchFood(this.value)" autocomplete="off" />
+            <div id="food-results" class="food-results hidden"></div>
+          </div>
+        </div>
+        <div id="selected-foods" class="selected-foods"></div>
+        <div class="modal-macro-preview">
+          <div class="macro-pill cal"><span id="modal-calories">0</span> kcal</div>
+          <div class="macro-pill pro"><span id="modal-protein">0</span>g protein</div>
+          <div class="macro-pill car"><span id="modal-carbs">0</span>g carbs</div>
+          <div class="macro-pill fat"><span id="modal-fat">0</span>g fat</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" onclick="closeModal('modal-log-meal')">Cancel</button>
+        <button class="btn-primary" onclick="saveMeal()">Log Meal ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD HABIT MODAL -->
+  <div id="modal-add-habit" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-add-habit-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header"><h3 id="modal-add-habit-title">New Habit</h3><button class="modal-close" onclick="closeModal('modal-add-habit')" aria-label="Close modal">✕</button></div>
+      <div class="modal-body">
+        <div class="form-group"><label>Habit Name</label><input type="text" id="habit-name" placeholder="e.g. Drink 8 glasses of water" /></div>
+        <div class="form-group"><label>Category</label>
+          <select id="habit-category">
+            <option value="hydration">💧 Hydration</option>
+            <option value="exercise">🏃 Exercise</option>
+            <option value="nutrition">🥗 Nutrition</option>
+            <option value="sleep">😴 Sleep</option>
+            <option value="mindfulness">🧘 Mindfulness</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" onclick="closeModal('modal-add-habit')">Cancel</button>
+        <button class="btn-primary" onclick="saveHabit()">Add Habit</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-wrapper">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon">🧞</div>
+        <div class="logo-text"><span class="logo-name">EatGenie</span><span class="logo-tag">Smart Nutrition</span></div>
+      </div>
+      <nav class="sidebar-nav">
+        <a class="nav-item active" data-page="dashboard" onclick="navigate('dashboard',this)" href="#">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a class="nav-item" data-page="meals" onclick="navigate('meals',this)" href="#">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+          <span>Meal Logger</span>
+        </a>
+        <a class="nav-item" data-page="ai" onclick="navigate('ai',this)" href="#">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+          <span>AI Suggestions</span><span class="nav-badge">AI</span>
+        </a>
+        <a class="nav-item" data-page="nutrition" onclick="navigate('nutrition',this)" href="#">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <span>Nutrition</span>
+        </a>
+        <a class="nav-item" data-page="habits" onclick="navigate('habits',this)" href="#">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Habits</span>
+        </a>
+        <a class="nav-item" data-page="profile" onclick="navigate('profile',this)" href="#">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Profile</span>
+        </a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="streak-badge"><span>🔥</span><div><div class="streak-num" id="sidebar-streak">0</div><div class="streak-lbl">Day Streak</div></div></div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" role="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="hamburger" onclick="toggleSidebar()" aria-label="Toggle Navigation Sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-title" id="topbar-title">Dashboard</div>
+        </div>
+        <div class="topbar-right">
+          <div class="topbar-date" id="topbar-date"></div>
+          <button class="btn-primary btn-sm" onclick="openModal('modal-log-meal')">+ Log Meal</button>
+          <div class="topbar-avatar" id="topbar-avatar" onclick="navigate('profile',document.querySelector('[data-page=profile]'))" tabindex="0" role="button" aria-label="User Profile">A</div>
+        </div>
+      </header>
+
+      <!-- DASHBOARD -->
+      <section id="page-dashboard" class="page active">
+        <div class="page-inner">
+          <div class="welcome-banner" data-tilt data-tilt-max="2" data-tilt-speed="400" data-tilt-perspective="1000">
+            <div class="pop-out"><h1 id="welcome-heading" class="animated-gradient-text">Good morning! 👋</h1><p id="welcome-sub">Here's your health snapshot for today.</p></div>
+            <button class="btn-primary pop-out" onclick="openModal('modal-log-meal')">+ Log Meal</button>
+          </div>
+          <div class="stats-row">
+            <div class="card calorie-card" data-tilt data-tilt-max="5" data-tilt-speed="400" data-tilt-glare="true" data-tilt-max-glare="0.2">
+              <svg class="calorie-ring pop-out" viewBox="0 0 120 120">
+                <defs>
+                  <linearGradient id="calGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#22c55e" />
+                    <stop offset="100%" stop-color="#10b981" />
+                  </linearGradient>
+                </defs>
+                <circle class="ring-bg" cx="60" cy="60" r="50"/>
+                <circle class="ring-fill" cx="60" cy="60" r="50" id="calorie-ring-fill"/>
+              </svg>
+              <div class="calorie-center pop-out">
+                <div class="cal-num" id="dash-cals-consumed">0</div>
+                <div class="cal-lbl">kcal</div>
+                <div class="cal-sub">of <span id="dash-goal-cals">2000</span></div>
+              </div>
+              <div class="calorie-footer pop-out">🔥 Calories &nbsp;<span id="cal-pct">0%</span></div>
+            </div>
+            <div class="macro-grid">
+              <div class="macro-card protein-card">
+                <div class="mc-icon">🥩</div>
+                <div class="mc-val"><span id="dash-protein">0</span>g</div>
+                <div class="mc-lbl">Protein</div>
+                <div class="mc-bar"><div class="mc-fill pro" id="bar-protein" style="width:0%"></div></div>
+                <div class="mc-target" id="target-protein">/0g</div>
+              </div>
+              <div class="macro-card carbs-card">
+                <div class="mc-icon">🍞</div>
+                <div class="mc-val"><span id="dash-carbs">0</span>g</div>
+                <div class="mc-lbl">Carbs</div>
+                <div class="mc-bar"><div class="mc-fill car" id="bar-carbs" style="width:0%"></div></div>
+                <div class="mc-target" id="target-carbs">/0g</div>
+              </div>
+              <div class="macro-card fat-card">
+                <div class="mc-icon">🥑</div>
+                <div class="mc-val"><span id="dash-fat">0</span>g</div>
+                <div class="mc-lbl">Fat</div>
+                <div class="mc-bar"><div class="mc-fill fat" id="bar-fat" style="width:0%"></div></div>
+                <div class="mc-target" id="target-fat">/0g</div>
+              </div>
+              <div class="macro-card water-card">
+                <div class="mc-icon">💧</div>
+                <div class="mc-val"><span id="dash-water">0</span>ml</div>
+                <div class="mc-lbl">Water</div>
+                <div class="mc-bar"><div class="mc-fill wat" id="bar-water" style="width:0%"></div></div>
+                <div class="mc-target" id="target-water" style="display: flex; justify-content: space-between; align-items: center;">
+                  <span>/2500ml</span>
+                  <button class="btn-ghost-sm" onclick="logWater()" style="padding: 2px 6px; font-size: 14px;">+ 🥤</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="dashboard-bottom">
+            <div class="card" data-tilt data-tilt-max="2" data-tilt-speed="400">
+              <div class="card-header"><h3>Today's Meals</h3><button class="btn-ghost-sm" onclick="navigate('meals',document.querySelector('[data-page=meals]'))">View all →</button></div>
+              <div id="today-meals-list"><div class="empty-sm"><span>🍽️</span><p>No meals yet. <a onclick="openModal('modal-log-meal')" href="#">Add one!</a></p></div></div>
+            </div>
+            <div class="card" data-tilt data-tilt-max="2" data-tilt-speed="400">
+              <div class="card-header"><h3>Today's Habits</h3><button class="btn-ghost-sm" onclick="navigate('habits',document.querySelector('[data-page=habits]'))">View all →</button></div>
+              <div id="dash-habits-list"></div>
+            </div>
+          </div>
+          <div class="card ai-tip-card">
+            <div class="ai-tip-icon">🧞</div>
+            <div class="ai-tip-body"><div class="ai-tip-label">AI Tip of the Day</div><div class="ai-tip-text" id="ai-tip-text">Loading…</div></div>
+            <button class="btn-ghost-sm" onclick="refreshTip()">↻ New tip</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MEAL LOGGER -->
+      <section id="page-meals" class="page">
+        <div class="page-inner">
+          <div class="page-header"><h1>Meal Logger</h1><button class="btn-primary" onclick="openModal('modal-log-meal')">+ Add Meal</button></div>
+          <div class="meal-sections">
+            <div class="meal-section"><div class="ms-header"><span>🌅 Breakfast</span><span class="ms-cals" id="ms-cals-breakfast">0 kcal</span></div><div class="ms-items" id="items-breakfast"><div class="ms-empty">Nothing logged yet</div></div></div>
+            <div class="meal-section"><div class="ms-header"><span>☀️ Lunch</span><span class="ms-cals" id="ms-cals-lunch">0 kcal</span></div><div class="ms-items" id="items-lunch"><div class="ms-empty">Nothing logged yet</div></div></div>
+            <div class="meal-section"><div class="ms-header"><span>🌙 Dinner</span><span class="ms-cals" id="ms-cals-dinner">0 kcal</span></div><div class="ms-items" id="items-dinner"><div class="ms-empty">Nothing logged yet</div></div></div>
+            <div class="meal-section"><div class="ms-header"><span>🍎 Snacks</span><span class="ms-cals" id="ms-cals-snack">0 kcal</span></div><div class="ms-items" id="items-snack"><div class="ms-empty">Nothing logged yet</div></div></div>
+          </div>
+          <div class="card daily-summary-card">
+            <h3>Daily Summary</h3>
+            <div class="summary-macros">
+              <div class="sum-item"><div class="sum-val" id="sum-cals">0</div><div class="sum-lbl">Calories</div></div>
+              <div class="sum-item"><div class="sum-val" id="sum-protein">0g</div><div class="sum-lbl">Protein</div></div>
+              <div class="sum-item"><div class="sum-val" id="sum-carbs">0g</div><div class="sum-lbl">Carbs</div></div>
+              <div class="sum-item"><div class="sum-val" id="sum-fat">0g</div><div class="sum-lbl">Fat</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI SUGGESTIONS -->
+      <section id="page-ai" class="page">
+        <div class="page-inner">
+          <div class="page-header"><h1>AI Suggestions</h1><button class="btn-primary" onclick="generateSuggestions()">✨ Refresh</button></div>
+          <div class="ai-hero card">
+            <img src="hero_food.png" alt="Healthy food" class="ai-hero-img" />
+            <div class="ai-hero-text">
+              <div class="ai-badge">🧞 Powered by EatGenie AI</div>
+              <h2 id="ai-hero-title">Your Personalised Plan</h2>
+              <p id="ai-hero-sub">Based on your goal and today's intake.</p>
+            </div>
+          </div>
+          <h3 class="section-heading">Recommended Meals</h3>
+          <div class="suggestions-grid" id="suggestions-grid"></div>
+          <h3 class="section-heading">Nutrition Tips</h3>
+          <div class="tips-list" id="ai-tips-list"></div>
+        </div>
+      </section>
+
+      <!-- NUTRITION -->
+      <section id="page-nutrition" class="page">
+        <div class="page-inner">
+          <div class="page-header"><h1>Nutrition Analytics</h1></div>
+          <div class="nutrition-charts">
+            <div class="card chart-card">
+              <div class="card-header"><h3>Weekly Calories</h3></div>
+              <div style="position: relative; height: 220px; width: 100%;">
+                <canvas id="weekly-chart"></canvas>
+              </div>
+            </div>
+            <div class="card chart-card">
+              <div class="card-header"><h3>Macro Split</h3></div>
+              <div style="position: relative; height: 220px; width: 100%;">
+                <canvas id="macro-chart"></canvas>
+              </div>
+              <div class="macro-legend" id="macro-legend"></div>
+            </div>
+          </div>
+          <div class="card"><div class="card-header"><h3>Nutrient Breakdown</h3></div><div class="nutrient-table" id="nutrient-table"></div></div>
+        </div>
+      </section>
+
+      <!-- HABITS -->
+      <section id="page-habits" class="page">
+        <div class="page-inner">
+          <div class="page-header"><h1>Habits</h1><button class="btn-primary" onclick="openModal('modal-add-habit')">+ New Habit</button></div>
+          <div class="habits-streak-banner card">
+            <div class="hsb-item"><div class="hsb-val" id="hab-streak">0</div><div class="hsb-lbl">🔥 Current Streak</div></div>
+            <div class="hsb-item"><div class="hsb-val" id="hab-best">0</div><div class="hsb-lbl">🏆 Best Streak</div></div>
+            <div class="hsb-item"><div class="hsb-val" id="hab-done">0%</div><div class="hsb-lbl">✅ Today</div></div>
+          </div>
+          <div class="habits-list" id="habits-list"></div>
+        </div>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="page-profile" class="page">
+        <div class="page-inner">
+          <div class="page-header"><h1>Profile</h1><button class="btn-primary" onclick="saveProfile()">Save Changes</button></div>
+          <div class="profile-layout">
+            <div class="card profile-card">
+              <div class="profile-avatar" id="profile-avatar">A</div>
+              <div class="profile-name" id="profile-name-display">User</div>
+              <div class="profile-meta" id="profile-meta-display"></div>
+              <div class="profile-stats">
+                <div class="ps-item"><div class="ps-val" id="ps-bmi">—</div><div class="ps-lbl">BMI</div></div>
+                <div class="ps-item"><div class="ps-val" id="ps-goal-cals">—</div><div class="ps-lbl">Goal kcal</div></div>
+                <div class="ps-item"><div class="ps-val" id="ps-streak">0</div><div class="ps-lbl">🔥 Streak</div></div>
+              </div>
+            </div>
+            <div class="card profile-form-card">
+              <h3>Edit Profile</h3>
+              <div class="form-row">
+                <div class="form-group"><label>Name</label><input type="text" id="prof-name" /></div>
+                <div class="form-group"><label>Age</label><input type="number" id="prof-age" /></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>Weight (kg)</label><input type="number" id="prof-weight" /></div>
+                <div class="form-group"><label>Height (cm)</label><input type="number" id="prof-height" /></div>
+              </div>
+              <div class="form-group"><label>Gender</label>
+                <select id="prof-gender"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>
+              </div>
+              <div class="form-group"><label>Goal</label>
+                <select id="prof-goal"><option value="lose">Lose Weight</option><option value="maintain">Stay Fit</option><option value="gain">Build Muscle</option></select>
+              </div>
+              <div class="form-group"><label>Activity</label>
+                <select id="prof-activity"><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="active">Active</option></select>
+              </div>
+              <div class="form-group"><label>Water Goal (ml)</label><input type="number" id="prof-water" value="2500" /></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
